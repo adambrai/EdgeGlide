@@ -5,25 +5,29 @@
 <h1 align="center">EdgeGlide</h1>
 
 <p align="center">
-  Slide along the edge of your MacBook trackpad to change volume, screen brightness and keyboard backlight.
+  <b>Your MacBook trackpad has four edges. Turn each one into a slider.</b><br>
+  Volume, screen brightness, keyboard backlight. Free, open source, lives in the menu bar.
 </p>
 
 <p align="center">
   <a href="https://github.com/adambrai/EdgeGlide/releases/latest"><img src="https://img.shields.io/github/v/release/adambrai/EdgeGlide?label=download" alt="Download"></a>
+  <a href="https://github.com/adambrai/EdgeGlide/releases"><img src="https://img.shields.io/github/downloads/adambrai/EdgeGlide/total" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/macOS-13%2B-black" alt="macOS 13+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
 </p>
 
-Small menu bar app, free and open source.
+Touch the edge, slide, done. No F-keys, no Control Center. The cursor stays where it is while you do it.
 
-| Edge | Default |
-|---|---|
-| Right | Volume |
-| Left | Display brightness |
-| Top | Keyboard backlight |
-| Bottom | Off |
+## Make it yours
 
-Put two fingers on the edge and slide. The cursor doesn't move while you do it.
+Right, left, top, bottom: you decide what each edge does.
+
+- **Any action on any edge.** Volume, display brightness, keyboard backlight, or nothing.
+- **One finger or two.** One is quicker. Two never gets confused with normal pointing.
+- **Pick the direction.** Swipe up for louder, or down. Your call, per edge.
+- **Tune the feel.** Sensitivity, how wide the edge zone is, faster changes on quick swipes, a small haptic tick on each step.
+
+Out of the box: volume on the right, brightness on the left, keyboard backlight on top, two fingers.
 
 ## Install
 
@@ -32,15 +36,11 @@ Put two fingers on the edge and slide. The cursor doesn't move while you do it.
    ```bash
    xattr -dr com.apple.quarantine /Applications/EdgeGlide.app
    ```
-3. Give it Accessibility access when asked. It needs it to send the volume/brightness keys and hold the cursor.
+3. Give it Accessibility access when asked. It needs it to send the volume and brightness keys and to hold the cursor still.
 
-It starts at login by default. You can turn that off in the menu.
+It starts at login and stays out of the way. Everything else is in the menu bar icon.
 
-## Settings
-
-From the menu bar icon you can change, for each edge, the action, one or two fingers, and the direction. There's also sensitivity, edge zone width, faster steps on quick swipes, and haptic feedback.
-
-## Build
+## Build it yourself
 
 ```bash
 git clone https://github.com/adambrai/EdgeGlide.git
@@ -50,11 +50,16 @@ cd EdgeGlide
 
 Needs the Xcode command line tools. After each rebuild, toggle EdgeGlide off and on in the Accessibility list.
 
-## Notes
+## Good to know
 
-- Built-in MacBook trackpad only, no Magic Trackpad for now.
+- Works with the built-in trackpad of any MacBook Air or MacBook Pro, Apple Silicon or Intel. Magic Trackpad isn't supported yet.
+- It won't fire while you type or point normally: a gesture has to start right on the edge and slide along it.
+- No network access. Nothing is recorded except your settings.
 - It reads the trackpad through `MultitouchSupport`, a private Apple framework, so a future macOS update could break it.
-- No network access, nothing is logged or saved except your settings.
+
+## Contributing
+
+Issues and pull requests are welcome. If you like it, a star helps other people find it.
 
 ## License
 
