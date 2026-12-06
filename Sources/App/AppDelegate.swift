@@ -201,7 +201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func applySettings() {
         let active = Preferences.enabled && sessionActive && !screenLocked
         engine.configure(Preferences.engineSettings, enabled: active)
-        switcher.configure(enabled: active && Preferences.appSwitcher, inverted: Preferences.appSwitcherInverted)
+        switcher.configure(enabled: active && Preferences.appSwitcher, inverted: false)
         performer.hapticsEnabled = Preferences.haptics
         updateIcon()
     }
@@ -292,20 +292,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(.separator())
 
-        let switchOn = Preferences.appSwitcher
-        let switchParent = NSMenuItem(title: "Three-Finger Swipe: \(switchOn ? "Switch Apps" : "Off")", action: nil, keyEquivalent: "")
-        let switchSub = NSMenu()
-        switchSub.addItem(item("Switch Apps", #selector(toggleAppSwitcher), on: switchOn))
-        switchSub.addItem(.separator())
-        for inverted in [false, true] {
-            let i = item(inverted ? "Swipe Left for Next App" : "Swipe Right for Next App",
-                         #selector(chooseSwitcherDirection(_:)), on: Preferences.appSwitcherInverted == inverted,
-                         value: String(inverted))
-            i.isEnabled = switchOn
-            switchSub.addItem(i)
-        }
-        switchParent.submenu = switchSub
-        menu.addItem(switchParent)
+        menu.addItem(item("Three-Finger Swipe to Switch Apps", #selector(toggleAppSwitcher), on: Preferences.appSwitcher))
         menu.addItem(.separator())
 
         menu.addItem(choiceMenu("Sensitivity", Sensitivity.allCases, selected: settings.sensitivity,
@@ -420,12 +407,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleAppSwitcher() {
         Preferences.appSwitcher.toggle()
-        applySettings()
-    }
-
-    @objc private func chooseSwitcherDirection(_ sender: NSMenuItem) {
-        guard let raw = sender.representedObject as? String, let inverted = Bool(raw) else { return }
-        Preferences.appSwitcherInverted = inverted
         applySettings()
     }
 
