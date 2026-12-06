@@ -315,6 +315,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(choiceMenu("Edge Zone", EdgeSize.allCases, selected: settings.edgeSize,
                                 title: \.title, action: #selector(chooseEdgeSize(_:))))
         menu.addItem(item("Faster When Swiping Fast", #selector(toggleAcceleration), on: settings.acceleration))
+        if DisplayAutoBrightness.isAvailable {
+            menu.addItem(item("Auto Display Brightness", #selector(toggleDisplayAuto), on: DisplayAutoBrightness.isEnabled))
+        }
+        if KeyboardAutoBrightness.isAvailable {
+            menu.addItem(item("Auto Keyboard Brightness", #selector(toggleKeyboardAuto), on: KeyboardAutoBrightness.isEnabled))
+        }
         menu.addItem(item("Haptic Feedback", #selector(toggleHaptics), on: Preferences.haptics))
         menu.addItem(item("Launch at Login", #selector(toggleLogin), on: LoginItem.isEnabled))
         menu.addItem(.separator())
@@ -429,6 +435,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let raw = sender.representedObject as? String, let s = Sensitivity(rawValue: raw) else { return }
         Preferences.appSwitcherSensitivity = s
         applySettings()
+    }
+
+    @objc private func toggleDisplayAuto() {
+        if !DisplayAutoBrightness.setEnabled(!DisplayAutoBrightness.isEnabled) {
+            Log.app.error("Could not change automatic display brightness")
+        }
+    }
+
+    @objc private func toggleKeyboardAuto() {
+        let target = !KeyboardAutoBrightness.isEnabled
+        if !KeyboardAutoBrightness.setEnabled(target) {
+            Log.app.error("Could not change automatic keyboard brightness")
+        }
     }
 
     @objc private func toggleHaptics() {
