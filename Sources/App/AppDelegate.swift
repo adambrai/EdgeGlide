@@ -201,7 +201,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func applySettings() {
         let active = Preferences.enabled && sessionActive && !screenLocked
         engine.configure(Preferences.engineSettings, enabled: active)
-        switcher.configure(enabled: active && Preferences.appSwitcher, inverted: false)
+        switcher.configure(enabled: active && Preferences.appSwitcher, inverted: false,
+                            sensitivity: Preferences.appSwitcherSensitivity)
         performer.hapticsEnabled = Preferences.haptics
         updateIcon()
     }
@@ -292,10 +293,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(.separator())
 
-        menu.addItem(item("Three-Finger Swipe to Switch Apps", #selector(toggleAppSwitcher), on: Preferences.appSwitcher))
+        let switchOn = Preferences.appSwitcher
+        let switchParent = NSMenuItem(title: "Three-Finger Swipe: \(switchOn ? "Switch Apps" : "Off")", action: nil, keyEquivalent: "")
+        let switchSub = NSMenu()
+        switchSub.addItem(item("Switch Apps", #selector(toggleAppSwitcher), on: switchOn))
+        switchSub.addItem(.separator())
+        switchSub.addItem(disabled("Sensitivity"))
+        for s in Sensitivity.allCases {
+            let i = item(s.title, #selector(chooseSwitcherSensitivity(_:)),
+                         on: Preferences.appSwitcherSensitivity == s, value: s.rawValue)
+            i.isEnabled = switchOn
+            i.indentationLevel = 1
+            switchSub.addItem(i)
+        }
+        switchParent.submenu = switchSub
+        menu.addItem(switchParent)
         menu.addItem(.separator())
 
-        menu.addItem(choiceMenu("Sensitivity", Sensitivity.allCases, selected: settings.sensitivity,
+        menu.addItem(choiceMenu("Edge Sensitivity", Sensitivity.allCases, selected: settings.sensitivity,
                                 title: \.title, action: #selector(chooseSensitivity(_:))))
         menu.addItem(choiceMenu("Edge Zone", EdgeSize.allCases, selected: settings.edgeSize,
                                 title: \.title, action: #selector(chooseEdgeSize(_:))))
@@ -407,6 +422,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleAppSwitcher() {
         Preferences.appSwitcher.toggle()
+        applySettings()
+    }
+
+    @objc private func chooseSwitcherSensitivity(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let s = Sensitivity(rawValue: raw) else { return }
+        Preferences.appSwitcherSensitivity = s
         applySettings()
     }
 

@@ -101,6 +101,17 @@ enum Sensitivity: String, CaseIterable, Sendable {
     }
 }
 
+extension Sensitivity {
+    /// Three-finger app switcher: travel to open it, then travel for each next app.
+    var switcherDistances: (open: Double, step: Double) {
+        switch self {
+        case .low: return (12, 14)
+        case .medium: return (10, 9)
+        case .high: return (7, 6)
+        }
+    }
+}
+
 /// How close to the edge a gesture has to start.
 enum EdgeSize: String, CaseIterable, Sendable {
     case narrow, normal, wide

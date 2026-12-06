@@ -25,7 +25,7 @@ Right, left, top, bottom: you decide what each edge does.
 - **Any action on any edge.** Volume, display brightness, keyboard backlight, or nothing.
 - **One finger or two.** One is quicker. Two never gets confused with normal pointing.
 - **Pick the direction.** Swipe up for louder, or down. Your call, per edge.
-- **Switch apps with three fingers.** Swipe three fingers sideways anywhere on the trackpad to flip through your open apps, like on Windows. No full screen needed. Keep the fingers at the side of the trackpad to keep scrolling through them, lift to pick one. (Turn it on in the menu.)
+- **Switch apps with three fingers.** Swipe three fingers sideways anywhere on the trackpad to flip through your open apps, like on Windows. No full screen needed. Keep the fingers at the side of the trackpad to keep scrolling through them, lift to pick one. (Turn it on in the menu, with its own sensitivity.)
 - **Tune the feel.** Sensitivity, how wide the edge zone is, faster changes on quick swipes, a small haptic tick on each step.
 
 Out of the box: volume on the right, brightness on the left, keyboard backlight on top, two fingers.

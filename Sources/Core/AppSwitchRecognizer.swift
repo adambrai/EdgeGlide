@@ -12,10 +12,6 @@ enum SwitcherEvent: Equatable, Sendable {
 
 /// Thresholds of the three-finger swipe. Millimetres and seconds.
 enum SwitchTuning {
-    /// Sideways travel of the three fingers before the switcher opens.
-    static let commitDistance = 10.0
-    /// Further travel for each next app.
-    static let stepDistance = 9.0
     /// When the leading finger is this close to the side of the trackpad, the
     /// switcher keeps moving on its own, so you can reach every app in one swipe.
     static let edgeRepeatZone = 9.0
@@ -56,6 +52,9 @@ final class AppSwitchRecognizer: @unchecked Sendable {
     /// front app is full screen): stay out of its way.
     private var systemOwnsSwipe = false
     private var inverted = false
+    /// Sideways travel before the switcher opens, then for each next app (mm).
+    private var commitDistance = Sensitivity.medium.switcherDistances.open
+    private var stepDistance = Sensitivity.medium.switcherDistances.step
     private var size = TrackpadSize.fallback
     private var phase = Phase.idle
     private var firstLandAt: Double?
@@ -66,8 +65,9 @@ final class AppSwitchRecognizer: @unchecked Sendable {
     }
 
     /// `inverted`: swiping left moves forward instead of right.
-    func configure(enabled newEnabled: Bool, inverted newInverted: Bool) {
+    func configure(enabled newEnabled: Bool, inverted newInverted: Bool, sensitivity: Sensitivity = .medium) {
         lock.lock(); defer { lock.unlock() }
+        (commitDistance, stepDistance) = sensitivity.switcherDistances
         enabled = newEnabled
         inverted = newInverted
         if !enabled { finish() }
@@ -139,7 +139,7 @@ final class AppSwitchRecognizer: @unchecked Sendable {
             let dx = x - startX, dy = y - startY
             if abs(dy) > SwitchTuning.verticalCancel && abs(dy) > abs(dx) {
                 phase = .finished
-            } else if abs(dx) >= SwitchTuning.commitDistance && abs(dy) <= SwitchTuning.maxVerticalRatio * abs(dx) {
+            } else if abs(dx) >= commitDistance && abs(dy) <= SwitchTuning.maxVerticalRatio * abs(dx) {
                 output(.open(forward: (dx > 0) != inverted))
                 phase = .active(ids: ids, anchorX: x, edgeSince: nil, lastRepeat: 0)
             } else if time - since > SwitchTuning.commitTimeout {
@@ -150,14 +150,14 @@ final class AppSwitchRecognizer: @unchecked Sendable {
             // A finger lifted or a fourth one landed: pick the selected app.
             guard ids == activeIDs else { finish(); return }
             var sent = 0
-            while x - anchorX >= SwitchTuning.stepDistance && sent < SwitchTuning.maxStepsPerFrame {
+            while x - anchorX >= stepDistance && sent < SwitchTuning.maxStepsPerFrame {
                 output(.step(forward: !inverted))
-                anchorX += SwitchTuning.stepDistance
+                anchorX += stepDistance
                 sent += 1
             }
-            while anchorX - x >= SwitchTuning.stepDistance && sent < SwitchTuning.maxStepsPerFrame {
+            while anchorX - x >= stepDistance && sent < SwitchTuning.maxStepsPerFrame {
                 output(.step(forward: inverted))
-                anchorX -= SwitchTuning.stepDistance
+                anchorX -= stepDistance
                 sent += 1
             }
             // Leading finger at the side of the trackpad: keep going in that direction.

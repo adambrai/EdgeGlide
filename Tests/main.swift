@@ -624,6 +624,26 @@ do {
     check("3F stays out of the way when macOS owns the swipe", events.isEmpty, "\(events)")
 }
 do {
+    let f = trio(dx: 30)
+    func count(_ s: Sensitivity) -> Int {
+        var events: [SwitcherEvent] = []
+        let r = AppSwitchRecognizer(environment: FakeEnvironment()) { events.append($0) }
+        r.setTrackpadSize(TrackpadSize(width: W, height: H))
+        r.configure(enabled: true, inverted: false, sensitivity: s)
+        var t = 0.0
+        while t < 0.7 {
+            r.process(f.filter { t >= $0.land && t < $0.lift }.map { fg in
+                let p = fg.position(at: t)
+                return Touch(id: fg.id, state: 5, x: Float(p.0 / W), y: Float(p.1 / H))
+            }, at: t)
+            t += 0.008
+        }
+        return stepsOf(events).count
+    }
+    let low = count(.low), medium = count(.medium), high = count(.high)
+    check("3F sensitivity: high moves more apps than low", high > medium && medium > low, "\(low) \(medium) \(high)")
+}
+do {
     let e = switcherRun(trio(dx: 200))
     check("3F huge swipe stays capped and closes", closes(e) == 1, "\(e)")
 }

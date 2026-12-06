@@ -13,6 +13,7 @@ enum Preferences {
         static let edgeSize = "edgeSize"
         static let loginSetUp = "loginSetUp"
         static let appSwitcher = "appSwitcher.enabled"
+        static let appSwitcherSensitivity = "appSwitcher.sensitivity"
         static func action(_ e: Edge) -> String { "edge.\(e.rawValue).action" }
         static func fingers(_ e: Edge) -> String { "edge.\(e.rawValue).fingers" }
         static func inverted(_ e: Edge) -> String { "edge.\(e.rawValue).inverted" }
@@ -40,6 +41,12 @@ enum Preferences {
     static var appSwitcher: Bool {
         get { bool(Key.appSwitcher, default: false) }
         set { store.set(newValue, forKey: Key.appSwitcher) }
+    }
+
+    /// How far three fingers travel for each next app.
+    static var appSwitcherSensitivity: Sensitivity {
+        get { choice(Key.appSwitcherSensitivity, default: .medium) }
+        set { store.set(newValue.rawValue, forKey: Key.appSwitcherSensitivity) }
     }
 
     /// Whether launch at login was already turned on once (the user may turn it off later).
@@ -83,6 +90,7 @@ enum Preferences {
         enabled = true
         haptics = true
         appSwitcher = false
+        appSwitcherSensitivity = .medium
     }
 
     /// Removes keys written by version 1.0 that are no longer used.
