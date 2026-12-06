@@ -9,6 +9,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var engine = GestureEngine(gate: gate, environment: SystemEnvironment()) { [performer] event in
         performer.handle(event)
     }
+    private lazy var switcher = AppSwitchRecognizer(environment: SystemEnvironment()) { [performer] event in
+        performer.handle(event)
+    }
     private var multitouch: Multitouch?
     private var watcher: TrackpadWatcher?
     private var trackpadCount = 0
@@ -32,10 +35,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         applySettings()
 
-        let engine = self.engine, clock = frameClock
+        let engine = self.engine, switcher = self.switcher, clock = frameClock
         Multitouch.handler = { touches, timestamp in
             clock.mark()
             engine.process(touches, at: timestamp)
+            switcher.process(touches, at: timestamp)
         }
         multitouch = Multitouch()
         if multitouch == nil { Log.app.error("MultitouchSupport could not be loaded") }
@@ -64,6 +68,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         // Never leave the cursor held.
         engine.reset()
+        switcher.reset()
+        AppSwitcherKeys.close()
         multitouch?.stop()
     }
 
@@ -87,12 +93,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Log.app.notice("Releasing a stale hold")
             engine.reset()
         }
+        // Same for ⌘ held by the app switcher.
+        if AppSwitcherKeys.isHeld, frameClock.secondsSinceLastFrame > 2 || AppSwitcherKeys.heldDuration > 30 {
+            Log.app.notice("Closing a stale app switcher")
+            switcher.reset()
+            AppSwitcherKeys.close()
+        }
         if !engine.isHolding, gate.holdDuration > 2 {
             gate.release(replayPointer: false, blockMomentum: false)
         }
 
-        // Every 2 s: Accessibility access and the event tap.
+        // Every 2 s: Accessibility access, the event tap, who owns three-finger swipes.
         if ticks % 4 == 0 {
+            updateSwipeOwner()
             let nowTrusted = AXIsProcessTrusted()
             if nowTrusted != trusted {
                 trusted = nowTrusted
@@ -113,6 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func restartTrackpad() {
         engine.reset()
+        switcher.reset()
         guard let multitouch, sessionActive else {
             multitouch?.stop()
             return
@@ -120,6 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let (count, size) = multitouch.start()
         trackpadCount = count
         engine.setTrackpadSize(size)
+        switcher.setTrackpadSize(size)
         updateIcon()
     }
 
@@ -138,7 +153,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let ws = NSWorkspace.shared.notificationCenter
         on(ws, NSWorkspace.willSleepNotification) { app in
             app.engine.reset()
+            app.switcher.reset()
             app.multitouch?.stop()
+        }
+        // The front app or space changed: check again for full screen (after the animation).
+        for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
+            on(ws, name) { app in
+                app.updateSwipeOwner()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak app] in
+                    MainActor.assumeIsolated { app?.updateSwipeOwner() }
+                }
+            }
         }
         on(ws, NSWorkspace.didWakeNotification) { $0.scheduleTrackpadRestart(after: 1.0) }
         on(ws, NSWorkspace.screensDidWakeNotification) { $0.scheduleTrackpadRestart(after: 1.0) }
@@ -165,8 +190,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    /// In a full-screen app, macOS's own three-finger swipe (if it is on) wins:
+    /// EdgeGlide switches apps everywhere else.
+    private func updateSwipeOwner() {
+        let owns = Preferences.appSwitcher && trusted
+            && AppSwitcherKeys.systemThreeFingerSwipeOn && AppSwitcherKeys.frontAppIsFullScreen
+        switcher.setSystemOwnsSwipe(owns)
+    }
+
     private func applySettings() {
-        engine.configure(Preferences.engineSettings, enabled: Preferences.enabled && sessionActive && !screenLocked)
+        let active = Preferences.enabled && sessionActive && !screenLocked
+        engine.configure(Preferences.engineSettings, enabled: active)
+        switcher.configure(enabled: active && Preferences.appSwitcher, inverted: Preferences.appSwitcherInverted)
         performer.hapticsEnabled = Preferences.haptics
         updateIcon()
     }
@@ -255,6 +290,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             parent.submenu = sub
             menu.addItem(parent)
         }
+        menu.addItem(.separator())
+
+        let switchOn = Preferences.appSwitcher
+        let switchParent = NSMenuItem(title: "Three-Finger Swipe: \(switchOn ? "Switch Apps" : "Off")", action: nil, keyEquivalent: "")
+        let switchSub = NSMenu()
+        switchSub.addItem(item("Switch Apps", #selector(toggleAppSwitcher), on: switchOn))
+        switchSub.addItem(.separator())
+        for inverted in [false, true] {
+            let i = item(inverted ? "Swipe Left for Next App" : "Swipe Right for Next App",
+                         #selector(chooseSwitcherDirection(_:)), on: Preferences.appSwitcherInverted == inverted,
+                         value: String(inverted))
+            i.isEnabled = switchOn
+            switchSub.addItem(i)
+        }
+        switchParent.submenu = switchSub
+        menu.addItem(switchParent)
         menu.addItem(.separator())
 
         menu.addItem(choiceMenu("Sensitivity", Sensitivity.allCases, selected: settings.sensitivity,
@@ -367,6 +418,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         applySettings()
     }
 
+    @objc private func toggleAppSwitcher() {
+        Preferences.appSwitcher.toggle()
+        applySettings()
+    }
+
+    @objc private func chooseSwitcherDirection(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let inverted = Bool(raw) else { return }
+        Preferences.appSwitcherInverted = inverted
+        applySettings()
+    }
+
     @objc private func toggleHaptics() {
         Preferences.haptics.toggle()
         applySettings()
@@ -399,7 +461,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.activate(ignoringOtherApps: true)
         NSApp.orderFrontStandardAboutPanel(options: [
             .credits: NSAttributedString(string:
-                "Swipe along the edges of your trackpad to change volume, display brightness and keyboard backlight.\nFree and open source (MIT).")
+                "Swipe along the edges of your trackpad to change volume, display brightness and keyboard backlight. Swipe three fingers sideways to switch apps.\nFree and open source (MIT).")
         ])
     }
 }

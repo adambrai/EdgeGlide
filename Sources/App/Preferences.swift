@@ -12,6 +12,8 @@ enum Preferences {
         static let sensitivity = "sensitivity"
         static let edgeSize = "edgeSize"
         static let loginSetUp = "loginSetUp"
+        static let appSwitcher = "appSwitcher.enabled"
+        static let appSwitcherInverted = "appSwitcher.inverted"
         static func action(_ e: Edge) -> String { "edge.\(e.rawValue).action" }
         static func fingers(_ e: Edge) -> String { "edge.\(e.rawValue).fingers" }
         static func inverted(_ e: Edge) -> String { "edge.\(e.rawValue).inverted" }
@@ -33,6 +35,18 @@ enum Preferences {
     static var haptics: Bool {
         get { bool(Key.haptics, default: true) }
         set { store.set(newValue, forKey: Key.haptics) }
+    }
+
+    /// Three-finger swipe to switch apps (off by default: macOS uses three-finger swipes too).
+    static var appSwitcher: Bool {
+        get { bool(Key.appSwitcher, default: false) }
+        set { store.set(newValue, forKey: Key.appSwitcher) }
+    }
+
+    /// Swipe left (instead of right) for the next app.
+    static var appSwitcherInverted: Bool {
+        get { bool(Key.appSwitcherInverted, default: false) }
+        set { store.set(newValue, forKey: Key.appSwitcherInverted) }
     }
 
     /// Whether launch at login was already turned on once (the user may turn it off later).
@@ -75,6 +89,8 @@ enum Preferences {
         engineSettings = .defaults
         enabled = true
         haptics = true
+        appSwitcher = false
+        appSwitcherInverted = false
     }
 
     /// Removes keys written by version 1.0 that are no longer used.

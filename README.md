@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Your MacBook trackpad has four edges. Turn each one into a slider.</b><br>
-  Volume, screen brightness, keyboard backlight. Free, open source, lives in the menu bar.
+  Volume, screen brightness, keyboard backlight, plus a three-finger app switcher. Free, open source, lives in the menu bar.
 </p>
 
 <p align="center">
@@ -25,6 +25,7 @@ Right, left, top, bottom: you decide what each edge does.
 - **Any action on any edge.** Volume, display brightness, keyboard backlight, or nothing.
 - **One finger or two.** One is quicker. Two never gets confused with normal pointing.
 - **Pick the direction.** Swipe up for louder, or down. Your call, per edge.
+- **Switch apps with three fingers.** Swipe three fingers sideways anywhere on the trackpad to flip through your open apps, like on Windows. No full screen needed. Keep the fingers at the side of the trackpad to keep scrolling through them, lift to pick one. (Turn it on in the menu.)
 - **Tune the feel.** Sensitivity, how wide the edge zone is, faster changes on quick swipes, a small haptic tick on each step.
 
 Out of the box: volume on the right, brightness on the left, keyboard backlight on top, two fingers.
@@ -54,6 +55,7 @@ Needs the Xcode command line tools. After each rebuild, toggle EdgeGlide off and
 
 - Works with the built-in trackpad of any MacBook Air or MacBook Pro, Apple Silicon or Intel. Magic Trackpad isn't supported yet.
 - It won't fire while you type or point normally: a gesture has to start right on the edge and slide along it.
+- If macOS's own three-finger swipe is on, it still works in full-screen apps. EdgeGlide switches apps everywhere else.
 - No network access. Nothing is recorded except your settings.
 - It reads the trackpad through `MultitouchSupport`, a private Apple framework, so a future macOS update could break it.
 

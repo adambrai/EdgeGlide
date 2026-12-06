@@ -478,5 +478,155 @@ do {
     check("1F click pressed before recognition cancels", !r.fired, "\(r.events)")
 }
 
+
+// MARK: - Three-finger app switcher
+
+func switcherRun(_ fingers: [Finger], enabled: Bool = true, inverted: Bool = false,
+                 env: FakeEnvironment = FakeEnvironment()) -> [SwitcherEvent] {
+    var events: [SwitcherEvent] = []
+    let size = TrackpadSize(width: W, height: H)
+    let r = AppSwitchRecognizer(environment: env) { events.append($0) }
+    r.setTrackpadSize(size)
+    r.configure(enabled: enabled, inverted: inverted)
+    let end = (fingers.map(\.lift).max() ?? 0) + 0.05
+    var seen = Set<Int>()
+    var t = 0.0
+    while t <= end {
+        var touches: [Touch] = []
+        for (i, f) in fingers.enumerated() where t >= f.land && t < f.lift {
+            let p = f.position(at: t)
+            touches.append(Touch(id: f.id, state: seen.contains(i) ? 5 : 4,
+                                 x: Float(p.0 / size.width), y: Float(p.1 / size.height)))
+            seen.insert(i)
+        }
+        r.process(touches, at: t)
+        t += 0.008
+    }
+    r.process([], at: t)
+    return events
+}
+
+/// Three fingers in the middle of the trackpad, moving by (dx, dy).
+func trio(dx: Double, dy: Double = 0, lifts: [Double] = [0.6, 0.6, 0.6], lands: [Double] = [0, 0.02, 0.04]) -> [Finger] {
+    (0..<3).map { i in
+        let x = 45 + Double(i) * 15, y = 35 + Double(i % 2) * 4
+        return Finger(id: Int32(i + 1), from: (x, y), to: (x + dx, y + dy), land: lands[i], lift: lifts[i])
+    }
+}
+
+func opens(_ e: [SwitcherEvent]) -> [Bool] { e.compactMap { if case .open(let f) = $0 { return f } else { return nil } } }
+func stepsOf(_ e: [SwitcherEvent]) -> [Bool] { e.compactMap { if case .step(let f) = $0 { return f } else { return nil } } }
+func closes(_ e: [SwitcherEvent]) -> Int { e.filter { $0 == .close }.count }
+
+do {
+    let e = switcherRun(trio(dx: 30))
+    check("3F swipe right opens forward and closes once", opens(e) == [true] && closes(e) == 1, "\(e)")
+    check("3F swipe right 30 mm moves two more apps", stepsOf(e) == [true, true], "\(e)")
+}
+do {
+    let e = switcherRun(trio(dx: -14))
+    check("3F swipe left opens backward", opens(e) == [false] && stepsOf(e).count <= 1 && closes(e) == 1, "\(e)")
+}
+do {
+    let e = switcherRun(trio(dx: 30), inverted: true)
+    check("3F inverted: swipe right goes back", opens(e) == [false] && stepsOf(e) == [false, false], "\(e)")
+}
+do {
+    let e = switcherRun(trio(dx: 30), enabled: false)
+    check("3F disabled does nothing", e.isEmpty, "\(e)")
+}
+do {
+    let e = switcherRun(trio(dx: 3, dy: 30))
+    check("3F vertical swipe does nothing", e.isEmpty, "\(e)")
+}
+do {
+    let e = switcherRun(trio(dx: 6))
+    check("3F short wiggle does nothing", e.isEmpty, "\(e)")
+}
+do {
+    let e = switcherRun(trio(dx: 30, lands: [0, 0.02, 0.8]))
+    check("3F third finger landing late does nothing", e.isEmpty, "\(e)")
+}
+do {
+    var f = trio(dx: 30)
+    f.append(Finger(id: 4, from: (100, 20), to: (100, 20), land: 0.03))
+    let e = switcherRun(f)
+    check("4 fingers do nothing", e.isEmpty, "\(e)")
+}
+do {
+    let e = switcherRun(Array(trio(dx: 30).prefix(2)))
+    check("2 fingers do nothing", e.isEmpty, "\(e)")
+}
+do {
+    let env = FakeEnvironment(); env.sinceKey = 0.1
+    let e = switcherRun(trio(dx: 30), env: env)
+    check("3F right after typing does nothing", e.isEmpty, "\(e)")
+}
+do {
+    let env = FakeEnvironment(); env.buttonDown = true
+    let e = switcherRun(trio(dx: 30), env: env)
+    check("3F with a click held does nothing", e.isEmpty, "\(e)")
+}
+do {
+    // One finger lifts early, after the switcher opened: pick the app right then.
+    let e = switcherRun(trio(dx: 30, lifts: [0.6, 0.6, 0.3]))
+    check("3F lifting one finger closes once", opens(e).count == 1 && closes(e) == 1 && e.last == .close, "\(e)")
+}
+do {
+    // Back and forth: right 40 mm, then left 40 mm.
+    let f = (0..<3).map { i -> Finger in
+        let x = 45 + Double(i) * 15
+        return Finger(id: Int32(i + 1), from: (x, 35), to: (x + 40, 35), land: Double(i) * 0.02, moveEnd: 0.3, lift: 1.2)
+    }
+    var events: [SwitcherEvent] = []
+    let r = AppSwitchRecognizer(environment: FakeEnvironment()) { events.append($0) }
+    r.setTrackpadSize(TrackpadSize(width: W, height: H))
+    r.configure(enabled: true, inverted: false)
+    var t = 0.0
+    while t < 1.0 {
+        let back = t > 0.5 ? min((t - 0.5) / 0.3, 1) * 40 : 0
+        let touches = f.map { fg -> Touch in
+            let p = fg.position(at: t)
+            return Touch(id: fg.id, state: t == 0 ? 4 : 5, x: Float((p.0 - back) / W), y: Float(p.1 / H))
+        }
+        r.process(touches, at: t)
+        t += 0.008
+    }
+    let mid = events
+    r.reset()
+    check("3F back and forth steps both ways", stepsOf(mid).contains(true) && stepsOf(mid).contains(false), "\(mid)")
+    check("3F reset closes an open switcher", events.last == .close && closes(events) == 1, "\(events)")
+}
+do {
+    // Swipe right until the leading finger reaches the side, then hold there.
+    let f = (0..<3).map { i -> Finger in
+        let x = 50 + Double(i) * 15
+        return Finger(id: Int32(i + 1), from: (x, 35), to: (x + 38, 35), land: Double(i) * 0.02, moveEnd: 0.3, lift: 2.0)
+    }
+    let e = switcherRun(f)
+    check("3F holding at the side keeps going forward", stepsOf(e).count >= 8 && !stepsOf(e).contains(false), "\(stepsOf(e).count)")
+}
+do {
+    var events: [SwitcherEvent] = []
+    let r = AppSwitchRecognizer(environment: FakeEnvironment()) { events.append($0) }
+    r.setTrackpadSize(TrackpadSize(width: W, height: H))
+    r.configure(enabled: true, inverted: false)
+    r.setSystemOwnsSwipe(true)
+    let f = trio(dx: 30)
+    var t = 0.0
+    while t < 0.7 {
+        r.process(f.filter { t >= $0.land && t < $0.lift }.map { fg in
+            let p = fg.position(at: t)
+            return Touch(id: fg.id, state: 5, x: Float(p.0 / W), y: Float(p.1 / H))
+        }, at: t)
+        t += 0.008
+    }
+    check("3F stays out of the way when macOS owns the swipe", events.isEmpty, "\(events)")
+}
+do {
+    let e = switcherRun(trio(dx: 200))
+    check("3F huge swipe stays capped and closes", closes(e) == 1, "\(e)")
+}
+
 print("\(passes) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

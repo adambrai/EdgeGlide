@@ -61,6 +61,23 @@ final class ActionPerformer: @unchecked Sendable {
         }
     }
 
+    func handle(_ event: SwitcherEvent) {
+        DispatchQueue.main.async { [self] in
+            MainActor.assumeIsolated {
+                switch event {
+                case .open(let forward):
+                    AppSwitcherKeys.open(forward: forward)
+                    tick()
+                case .step(let forward):
+                    AppSwitcherKeys.step(forward: forward)
+                    tick()
+                case .close:
+                    AppSwitcherKeys.close()
+                }
+            }
+        }
+    }
+
     private func tick() {
         guard hapticsEnabled else { return }
         Haptics.tick()
