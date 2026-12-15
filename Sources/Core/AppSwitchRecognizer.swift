@@ -38,7 +38,7 @@ final class AppSwitchRecognizer: @unchecked Sendable {
     private enum Phase {
         case idle
         case tracking(ids: Set<Int32>, startX: Double, startY: Double, since: Double)
-        case active(ids: Set<Int32>, anchorX: Double, edgeSince: Double?, lastRepeat: Double)
+        case active(ids: Set<Int32>, anchorX: Double, lastX: Double, edgeSince: Double?, lastRepeat: Double)
         /// Nothing more until every finger has lifted.
         case finished
     }
@@ -141,14 +141,21 @@ final class AppSwitchRecognizer: @unchecked Sendable {
                 phase = .finished
             } else if abs(dx) >= commitDistance && abs(dy) <= SwitchTuning.maxVerticalRatio * abs(dx) {
                 output(.open(forward: (dx > 0) != inverted))
-                phase = .active(ids: ids, anchorX: x, edgeSince: nil, lastRepeat: 0)
+                phase = .active(ids: ids, anchorX: x, lastX: x, edgeSince: nil, lastRepeat: 0)
             } else if time - since > SwitchTuning.commitTimeout {
                 phase = .finished
             }
 
-        case .active(let activeIDs, var anchorX, var edgeSince, var lastRepeat):
-            // A finger lifted or a fourth one landed: pick the selected app.
-            guard ids == activeIDs else { finish(); return }
+        case .active(let activeIDs, var anchorX, let lastX, var edgeSince, var lastRepeat):
+            // Lifting the fingers picks the selected app. Down to one finger counts as
+            // lifted; while two or more stay down, a finger the trackpad loses for a
+            // moment (or a palm) doesn't close the switcher.
+            guard down.count >= 2 else { finish(); return }
+            if ids != activeIDs {
+                // The centre point jumps when the set of fingers changes: move the
+                // anchor with it so no app is skipped.
+                anchorX += x - lastX
+            }
             var sent = 0
             while x - anchorX >= stepDistance && sent < SwitchTuning.maxStepsPerFrame {
                 output(.step(forward: !inverted))
@@ -175,7 +182,7 @@ final class AppSwitchRecognizer: @unchecked Sendable {
             } else {
                 edgeSince = nil
             }
-            phase = .active(ids: activeIDs, anchorX: anchorX, edgeSince: edgeSince, lastRepeat: lastRepeat)
+            phase = .active(ids: ids, anchorX: anchorX, lastX: x, edgeSince: edgeSince, lastRepeat: lastRepeat)
         }
     }
 

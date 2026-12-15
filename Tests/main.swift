@@ -678,6 +678,21 @@ do {
     check("3F sensitivity: high moves more apps than low", high > medium && medium > low, "\(low) \(medium) \(high)")
 }
 do {
+    // The trackpad loses one of the three fingers for a moment mid-swipe.
+    var f = trio(dx: 40, lifts: [0.9, 0.9, 0.3])
+    for i in 0..<3 { f[i].moveEnd = 0.8 }
+    let x3 = 75 + 40 * (0.34 - 0.05) / 0.75
+    f.append(Finger(id: 7, from: (x3, 35), to: (75 + 40, 35), land: 0.34, moveStart: 0.34, moveEnd: 0.8, lift: 0.9))
+    let e = switcherRun(f)
+    check("3F finger lost for a moment keeps the switcher open", closes(e) == 1 && e.last == .close
+          && stepsOf(e).count >= 2 && !stepsOf(e).contains(false), "\(e)")
+}
+do {
+    // Two fingers lift, one stays resting: the app is picked.
+    let e = switcherRun(trio(dx: 30, lifts: [0.35, 0.35, 0.9]))
+    check("3F down to one finger picks the app", opens(e).count == 1 && closes(e) == 1, "\(e)")
+}
+do {
     let e = switcherRun(trio(dx: 200))
     check("3F huge swipe stays capped and closes", closes(e) == 1, "\(e)")
 }

@@ -22,6 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var sessionActive = true
     private var screenLocked = false
     private var termSource: DispatchSourceSignal?
+    /// Whether the front app was in full screen when last checked.
+    private var frontFullScreen = false
 
     // MARK: - Launch
 
@@ -159,9 +161,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // The front app or space changed: check again for full screen (after the animation).
         for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
             on(ws, name) { app in
-                app.updateSwipeOwner()
+                app.updateSwipeOwner(refreshFullScreen: true)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak app] in
-                    MainActor.assumeIsolated { app?.updateSwipeOwner() }
+                    MainActor.assumeIsolated { app?.updateSwipeOwner(refreshFullScreen: true) }
                 }
             }
         }
@@ -192,10 +194,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// In a full-screen app, macOS's own three-finger swipe (if it is on) wins:
     /// EdgeGlide switches apps everywhere else.
-    private func updateSwipeOwner() {
-        let owns = Preferences.appSwitcher && trusted
-            && AppSwitcherKeys.systemThreeFingerSwipeOn && AppSwitcherKeys.frontAppIsFullScreen
-        switcher.setSystemOwnsSwipe(owns)
+    /// `refreshFullScreen`: ask the front app again (Accessibility call, only when the
+    /// front app or space changed); otherwise use the last answer.
+    private func updateSwipeOwner(refreshFullScreen: Bool = false) {
+        guard Preferences.appSwitcher, trusted else {
+            switcher.setSystemOwnsSwipe(false)
+            return
+        }
+        if refreshFullScreen { frontFullScreen = AppSwitcherKeys.frontAppIsFullScreen }
+        switcher.setSystemOwnsSwipe(frontFullScreen && AppSwitcherKeys.systemThreeFingerSwipeOn)
     }
 
     private func applySettings() {

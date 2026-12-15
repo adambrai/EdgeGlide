@@ -35,9 +35,20 @@ cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 echo "==> Signing"
-# Ad-hoc signature (no paid Apple account needed) with the hardened runtime, so no other
-# program can inject code into EdgeGlide, which has Accessibility access.
-codesign --force --sign - --options runtime --identifier "$BUNDLE_ID" --timestamp=none "$APP"
+# Hardened runtime, so no other program can inject code into EdgeGlide, which has
+# Accessibility access. No paid Apple account needed.
+# Sign with the "EdgeGlide" certificate when it is in the keychain (release builds):
+# macOS then recognizes every new version as the same app and keeps its Accessibility
+# access. Without it (anyone else building), sign ad hoc: works the same, but macOS
+# asks for Accessibility again after each rebuild. Override with SIGN_ID=...
+SIGN_ID="${SIGN_ID:-$(security find-certificate -c EdgeGlide -Z 2>/dev/null | awk '/SHA-1/ {print $3; exit}')}"
+if [ -n "$SIGN_ID" ] && security find-identity -p codesigning 2>/dev/null | grep -q "$SIGN_ID"; then
+  echo "    with the EdgeGlide certificate"
+else
+  SIGN_ID="-"
+  echo "    ad hoc (no EdgeGlide certificate in the keychain)"
+fi
+codesign --force --sign "$SIGN_ID" --options runtime --identifier "$BUNDLE_ID" --timestamp=none "$APP"
 codesign --verify --strict "$APP"
 echo "Built $APP"
 
