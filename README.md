@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/adambrai/EdgeGlide/actions/workflows/build.yml"><img src="https://github.com/adambrai/EdgeGlide/actions/workflows/build.yml/badge.svg" alt="Build"></a>
   <a href="https://github.com/adambrai/EdgeGlide/releases/latest"><img src="https://img.shields.io/github/v/release/adambrai/EdgeGlide?label=download" alt="Download"></a>
   <a href="https://github.com/adambrai/EdgeGlide/releases"><img src="https://img.shields.io/github/downloads/adambrai/EdgeGlide/total" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/macOS-13%2B-black" alt="macOS 13+">
