@@ -103,7 +103,9 @@ final class GestureEngine: @unchecked Sendable {
     private struct Active {
         let edge: Edge
         let config: EdgeConfig
-        let ids: [Int32]
+        var ids: [Int32]
+        /// How many fingers the swipe started with.
+        let wanted: Int
         var last: Point
         var lastTime: Double
         var speed: Double
@@ -235,15 +237,13 @@ final class GestureEngine: @unchecked Sendable {
         case .candidate(let c):
             updateCandidate(c, landed: landed, lifted: lifted, time: time)
         case .active(var a):
-            if !landed.isEmpty || a.ids.contains(where: lifted.contains) {
-                // A finger was added or lifted: the swipe is over. The cursor stays
-                // still until every finger has lifted, so it does not jump.
-                output(.ended)
-                phase = .finished
-            } else {
+            // The swipe keeps going until every finger has lifted. If the trackpad
+            // loses one of the fingers for a moment (light touch, fast swipe), follow
+            // the ones still down, or a finger that comes back near the edge.
+            if followFingers(&a, time: time) {
                 advance(&a, time: time)
-                phase = .active(a)
             }
+            phase = .active(a)
         }
     }
 
@@ -364,7 +364,7 @@ final class GestureEngine: @unchecked Sendable {
 
     private func commit(_ c: Candidate, edge: Edge, along: Double, at point: Point, time: Double) {
         let config = settings.config(for: edge)
-        var a = Active(edge: edge, config: config, ids: c.ids, last: point, lastTime: time,
+        var a = Active(edge: edge, config: config, ids: c.ids, wanted: c.ids.count, last: point, lastTime: time,
                        speed: 0, accumulator: along)
         output(.began(edge, config.action))
         emitSteps(&a)
@@ -375,7 +375,7 @@ final class GestureEngine: @unchecked Sendable {
 
     private func advance(_ a: inout Active, time: Double) {
         let fingers = a.ids.compactMap { contacts[$0]?.position }
-        guard fingers.count == a.ids.count else { return }
+        guard !fingers.isEmpty, fingers.count == a.ids.count else { return }
         let p = centroid(fingers)
         let delta = alongComponent(p - a.last, a.edge)
         let dt = time - a.lastTime
@@ -387,6 +387,28 @@ final class GestureEngine: @unchecked Sendable {
         a.last = p
         a.lastTime = time
         emitSteps(&a)
+    }
+
+    /// Keeps `a.ids` pointing at fingers that are on the trackpad. Returns false when
+    /// the set changed: the position is taken again from there, so nothing jumps.
+    private func followFingers(_ a: inout Active, time: Double) -> Bool {
+        let wanted = a.wanted
+        var ids = a.ids.filter { contacts[$0] != nil }
+        if ids.count < wanted {
+            let reach = settings.edgeSize.band + Tuning.innerReach
+            let others = contacts
+                .filter { !ids.contains($0.key) && distanceToEdge($0.value.position, a.edge) <= reach }
+                .sorted { distanceToEdge($0.value.position, a.edge) < distanceToEdge($1.value.position, a.edge) }
+                .map(\.key)
+            ids += others.prefix(wanted - ids.count)
+        }
+        guard Set(ids) != Set(a.ids) else { return true }
+        a.ids = ids
+        if !ids.isEmpty {
+            a.last = centroid(ids.compactMap { contacts[$0]?.position })
+            a.lastTime = time
+        }
+        return false
     }
 
     private func gain(forSpeed speed: Double) -> Double {

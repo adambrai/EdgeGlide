@@ -318,6 +318,40 @@ do {
     check("2F top-right corner moving left picks the top edge", r2.began == [.top] && r2.steps(.keyboardBrightness, up: false) > 10, "\(r2.events)")
 }
 
+// MARK: - Swipe keeps going while fingers stay down
+
+do {
+    let run = Run()
+    func pair(lift2: Double) -> [Finger] {
+        [Finger(id: 1, from: (W - 5, 15), to: (W - 5, 60), moveEnd: 0.8, lift: 0.9),
+         Finger(id: 2, from: (W - 24, 18), to: (W - 24, 63), moveEnd: 0.8, lift: lift2)]
+    }
+    let full = run.run(pair(lift2: 0.9))
+    let oneLifts = run.run(pair(lift2: 0.35))
+    check("2F one finger lifting mid-swipe keeps the swipe going",
+          oneLifts.totalSteps >= full.totalSteps * 7 / 10 && oneLifts.endedCount == 1,
+          "\(oneLifts.totalSteps) vs \(full.totalSteps)")
+
+    // The trackpad loses finger 2 for a moment and reports it again with a new id.
+    let y2 = 18 + 45 * (0.33 - 0.05) / 0.75
+    let flicker = run.run([
+        Finger(id: 1, from: (W - 5, 15), to: (W - 5, 60), moveEnd: 0.8, lift: 0.9),
+        Finger(id: 2, from: (W - 24, 18), to: (W - 24, 63), moveEnd: 0.8, lift: 0.3),
+        Finger(id: 3, from: (W - 24, y2), to: (W - 24, 63), land: 0.33, moveStart: 0.33, moveEnd: 0.8, lift: 0.9),
+    ])
+    check("2F finger lost and found again keeps the swipe going",
+          flicker.totalSteps >= full.totalSteps * 8 / 10 && flicker.endedCount == 1 && flicker.began.count == 1,
+          "\(flicker.totalSteps) vs \(full.totalSteps)")
+
+    // A palm touches the middle of the trackpad during the swipe.
+    var withPalm = pair(lift2: 0.9)
+    withPalm.append(Finger(id: 9, from: (40, 10), to: (40, 10), land: 0.3, lift: 0.7))
+    let palm = run.run(withPalm)
+    check("2F palm landing mid-swipe doesn't stop it",
+          palm.totalSteps >= full.totalSteps * 9 / 10 && palm.endedCount == 1,
+          "\(palm.totalSteps) vs \(full.totalSteps)")
+}
+
 // MARK: - One-finger mode
 
 let one = settings(allFingers: .one)
