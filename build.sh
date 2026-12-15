@@ -41,7 +41,7 @@ echo "==> Signing"
 # macOS then recognizes every new version as the same app and keeps its Accessibility
 # access. Without it (anyone else building), sign ad hoc: works the same, but macOS
 # asks for Accessibility again after each rebuild. Override with SIGN_ID=...
-SIGN_ID="${SIGN_ID:-$(security find-certificate -c EdgeGlide -Z 2>/dev/null | awk '/SHA-1/ {print $3; exit}')}"
+SIGN_ID="${SIGN_ID:-$(security find-certificate -c EdgeGlide -Z 2>/dev/null | awk '/SHA-1/ {print $3; exit}' || true)}"
 if [ -n "$SIGN_ID" ] && security find-identity -p codesigning 2>/dev/null | grep -q "$SIGN_ID"; then
   echo "    with the EdgeGlide certificate"
 else
